@@ -23,7 +23,7 @@ Provides a structured workflow for analyzing reviews, building rebuttal strategi
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/rebuttal-assistant.git
+git clone https://github.com/kingdy2002/rebuttal-assistant.git
 cd rebuttal-assistant
 
 # Create and activate conda environment
