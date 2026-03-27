@@ -1,0 +1,28 @@
+# Workspace data (paper, reviews, strategies, responses, etc.)
+workspace/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code local state (keep commands/, ignore user-specific settings)
+.claude/settings.local.json
+.claude/projects/
+.claude/plans/
+.claude/memory/
+
+# NFS temp files
+.nfs*
+
+# OS
+.DS_Store
+Thumbs.db

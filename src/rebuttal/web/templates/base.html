@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rebuttal Assistant</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <h1>Rebuttal Assistant</h1>
+        <a href="/" class="{{ 'active' if page == 'dashboard' }}">Dashboard</a>
+        <a href="/setup" class="{{ 'active' if page == 'setup' }}">Setup</a>
+        <a href="/analysis" class="{{ 'active' if page == 'analysis' }}">Analysis</a>
+        <a href="/strategy" class="{{ 'active' if page == 'strategy' }}">Strategy</a>
+        <a href="/responses" class="{{ 'active' if page == 'responses' }}">Responses</a>
+        <a href="/references" class="{{ 'active' if page == 'references' }}">References</a>
+        <a href="/review" class="{{ 'active' if page == 'review' }}">Final Review</a>
+    </nav>
+
+    <div class="main">
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Log Panel -->
+        <div id="log-panel" class="log-panel" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:0.8em;color:var(--primary);font-weight:bold;">Claude Code Log <span id="log-status" style="color:var(--warning);">running...</span></span>
+                <button class="btn btn-sm" style="background:var(--border);font-size:0.7em;" onclick="closeLogPanel()">Close</button>
+            </div>
+            <pre id="log-content" style="white-space:pre-wrap;max-height:300px;overflow-y:auto;font-size:0.75em;margin:0;background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--border);"></pre>
+        </div>
+
+        <!-- Command Panel -->
+        <div class="command-panel">
+            <h3>Command Panel</h3>
+
+            <!-- Tooltip display -->
+            <div id="cmd-tooltip" style="font-size: 0.8em; color: var(--text-muted); min-height: 20px; margin-bottom: 8px;"></div>
+
+            <div class="cmd-group">
+                <span class="cmd-group-label">Setup</span>
+                <button class="cmd-btn" data-cmd="paper-parse" data-needs-arg="true"
+                    data-desc="논문 PDF를 파싱하여 섹션별로 구조화합니다. Args: &lt;pdf_path&gt;">paper-parse</button>
+                <button class="cmd-btn" data-cmd="load-rebuttal-doc" data-needs-arg="true"
+                    data-desc="리뷰 + 리뷰탈 초안이 포함된 .docx 파일을 로드합니다. Args: &lt;docx_path&gt;">load-rebuttal-doc</button>
+                <button class="cmd-btn" data-cmd="review-fetch" data-needs-arg="true"
+                    data-desc="OpenReview URL에서 리뷰를 가져옵니다. Args: &lt;url&gt;">review-fetch</button>
+                <button class="cmd-btn" data-cmd="reference-import" data-needs-arg="true"
+                    data-desc="잘 쓴 리뷰탈 예시를 등록하고 답변 패턴을 추출합니다. Args: &lt;file_path&gt; [설명]">reference-import</button>
+            </div>
+            <div class="cmd-group">
+                <span class="cmd-group-label">Analysis</span>
+                <button class="cmd-btn" data-cmd="review-analyze"
+                    data-desc="리뷰를 분석하여 concern을 추출하고, 카테고리/심각도를 분류합니다.">review-analyze</button>
+            </div>
+            <div class="cmd-group">
+                <span class="cmd-group-label">Strategy (High-Level)</span>
+                <button class="cmd-btn" data-cmd="strategy-draft"
+                    data-desc="전체 리뷰탈 전략을 수립합니다. 레퍼런스 패턴이 있으면 자동 참조합니다.">strategy-draft</button>
+                <button class="cmd-btn" data-cmd="strategy-evaluate"
+                    data-desc="전략의 커버리지, 설득력, 실현 가능성을 평가합니다.">strategy-evaluate</button>
+                <button class="cmd-btn" data-cmd="strategy-improve"
+                    data-desc="평가 결과를 반영하여 전략을 개선합니다.">strategy-improve</button>
+                <button class="cmd-btn" data-cmd="experiment-plan"
+                    data-desc="리뷰어 우려 해소를 위한 추가 실험을 제안합니다.">experiment-plan</button>
+            </div>
+            <div class="cmd-group">
+                <span class="cmd-group-label">Response (Low-Level) <span id="cmd-context"></span></span>
+                <button class="cmd-btn" data-cmd="response-draft" data-needs-context="true"
+                    data-desc="특정 포인트에 대한 응답 초안을 작성합니다. Args: &lt;R_id&gt; &lt;W/Q_id&gt;">response-draft</button>
+                <button class="cmd-btn" data-cmd="response-evaluate" data-needs-context="true"
+                    data-desc="응답의 톤, 설득력, 완결성을 평가합니다. Args: &lt;R_id&gt; &lt;W/Q_id&gt;">response-evaluate</button>
+                <button class="cmd-btn" data-cmd="response-improve" data-needs-context="true"
+                    data-desc="평가/토론 결과를 반영하여 응답을 개선합니다. Args: &lt;R_id&gt; &lt;W/Q_id&gt;">response-improve</button>
+                <button class="cmd-btn" data-cmd="debate" data-needs-context="true"
+                    data-desc="리뷰어 시점 에이전트와 2-3라운드 토론하여 응답 품질을 검증합니다. Args: &lt;R_id&gt; &lt;W/Q_id&gt;">debate</button>
+                <button class="cmd-btn" data-cmd="response-draft-all" data-needs-reviewer="true"
+                    data-desc="특정 리뷰어의 모든 포인트에 대해 응답 초안을 일괄 생성합니다. Args: &lt;R_id&gt;">response-draft-all</button>
+            </div>
+            <div class="cmd-group">
+                <span class="cmd-group-label">Review</span>
+                <button class="cmd-btn" data-cmd="completeness-check"
+                    data-desc="모든 concern이 응답되었는지, stale 응답이 있는지 확인합니다.">completeness-check</button>
+                <button class="cmd-btn" data-cmd="response-format"
+                    data-desc="모든 응답을 OpenReview 제출 형식으로 조합합니다.">response-format</button>
+                <button class="cmd-btn" data-cmd="tone-check" data-needs-reviewer="true"
+                    data-desc="응답의 어조를 검사합니다 (방어적/공격적 표현 감지). Args: [R_id]">tone-check</button>
+                <button class="cmd-btn" data-cmd="wordcount"
+                    data-desc="리뷰어별, 포인트별 글자수를 확인합니다.">wordcount</button>
+            </div>
+            <div class="cmd-group">
+                <span class="cmd-group-label">Pipeline</span>
+                <button class="cmd-btn" data-cmd="full-pipeline" data-needs-arg="true"
+                    data-desc="전체 리뷰탈 파이프라인을 대화형으로 실행합니다. Args: &lt;paper_pdf&gt; &lt;reviews_source&gt;">full-pipeline</button>
+            </div>
+
+            <div class="cmd-execute">
+                <span id="selected-cmd" style="color: var(--primary); font-weight: bold; min-width: 150px;">No command selected</span>
+                <input type="text" id="cmd-args" placeholder="Arguments (auto-filled from context)">
+                <input type="text" id="cmd-instructions" placeholder="Additional instructions..." style="flex: 2;">
+                <button class="btn btn-primary" onclick="executeCommand()">Execute</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Current context (selected reviewer/concern)
+        let currentReviewer = '{{ current_reviewer | default("") }}';
+        let currentConcern = '{{ current_concern_id | default("") }}';
+        let selectedCmd = '';
+        let autoFillHints = {};
+
+        const tooltip = document.getElementById('cmd-tooltip');
+
+        // Fetch auto-fill hints on page load
+        fetch('/api/status').then(r => r.json()).then(data => { autoFillHints = data; }).catch(() => {});
+
+        // Command button hover -> show tooltip
+        document.querySelectorAll('.cmd-btn').forEach(btn => {
+            btn.addEventListener('mouseenter', () => {
+                tooltip.textContent = btn.dataset.desc || '';
+            });
+            btn.addEventListener('mouseleave', () => {
+                if (!selectedCmd) {
+                    tooltip.textContent = '';
+                } else {
+                    // Show selected command's description
+                    const selBtn = document.querySelector(`.cmd-btn[data-cmd="${selectedCmd}"]`);
+                    tooltip.textContent = selBtn ? selBtn.dataset.desc : '';
+                }
+            });
+
+            // Command button click
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.cmd-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedCmd = btn.dataset.cmd;
+                document.getElementById('selected-cmd').textContent = '/' + selectedCmd;
+                tooltip.textContent = btn.dataset.desc || '';
+
+                // Auto-fill args based on context
+                const argsInput = document.getElementById('cmd-args');
+                if (btn.dataset.needsContext && currentReviewer && currentConcern) {
+                    argsInput.value = currentReviewer + ' ' + currentConcern;
+                } else if (btn.dataset.needsReviewer && currentReviewer) {
+                    argsInput.value = currentReviewer;
+                } else if (btn.dataset.needsArg) {
+                    // Auto-fill from upload hints
+                    const hints = {
+                        'paper-parse': autoFillHints.last_uploaded_paper || '',
+                        'load-rebuttal-doc': autoFillHints.last_uploaded_doc || '',
+                        'review-fetch': autoFillHints.last_review_url || '',
+                    };
+                    argsInput.value = hints[btn.dataset.cmd] || '';
+                } else {
+                    argsInput.value = '';
+                }
+            });
+        });
+
+        // Highlight context-matching commands
+        function updateContextHighlight() {
+            document.querySelectorAll('.cmd-btn[data-needs-context]').forEach(btn => {
+                if (currentReviewer && currentConcern) {
+                    btn.classList.add('context-match');
+                } else {
+                    btn.classList.remove('context-match');
+                }
+            });
+            const ctx = document.getElementById('cmd-context');
+            if (ctx) {
+                ctx.textContent = currentReviewer && currentConcern ?
+                    `[${currentReviewer} ${currentConcern}]` : '';
+            }
+        }
+        updateContextHighlight();
+
+        // Execute command
+        async function executeCommand() {
+            if (!selectedCmd) {
+                showToast('Select a command first', 'warning');
+                return;
+            }
+
+            const args = document.getElementById('cmd-args').value;
+            const instructions = document.getElementById('cmd-instructions').value;
+            const execBtn = document.querySelector('.cmd-execute .btn-primary');
+
+            // Show loading state
+            execBtn.textContent = 'Running...';
+            execBtn.disabled = true;
+            tooltip.textContent = `Running /${selectedCmd} ${args}...`;
+
+            const formData = new FormData();
+            formData.append('command', selectedCmd);
+            formData.append('args', args);
+            formData.append('instructions', instructions);
+
+            try {
+                const resp = await fetch('/api/command', { method: 'POST', body: formData });
+                const data = await resp.json();
+
+                if (data.status === 'completed') {
+                    showToast(`Completed: /${selectedCmd}`, 'success');
+                    // Show output in tooltip area
+                    const output = data.output || '';
+                    tooltip.innerHTML = `<pre style="white-space:pre-wrap;max-height:120px;overflow-y:auto;font-size:0.75em;margin:0;">${escapeHtml(output.slice(-500))}</pre>`;
+                    // Refresh page after short delay to show updated data
+                    setTimeout(() => location.reload(), 2000);
+                } else if (data.status === 'sent') {
+                    showToast(`Claude Code에 전송됨: /${selectedCmd}`, 'success');
+                    tooltip.innerHTML = `<span style="color:var(--success);">${data.message}</span>`;
+                    showLogPanel();
+                    pollCommandLog(data.id);
+                } else {
+                    showToast(`Error: ${data.detail || 'unknown'}`, 'error');
+                    tooltip.textContent = data.detail || '';
+                }
+            } catch (e) {
+                showToast('Failed to send command', 'error');
+            } finally {
+                execBtn.textContent = 'Execute';
+                execBtn.disabled = false;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Log panel helpers
+        function showLogPanel() {
+            document.getElementById('log-panel').style.display = 'block';
+            document.getElementById('log-content').textContent = 'Waiting for output...';
+            document.getElementById('log-status').textContent = 'running...';
+            document.getElementById('log-status').style.color = 'var(--warning)';
+        }
+
+        function closeLogPanel() {
+            document.getElementById('log-panel').style.display = 'none';
+        }
+
+        // Poll command log for LLM commands
+        let currentPollInterval = null;
+        function pollCommandLog(cmdId) {
+            if (currentPollInterval) clearInterval(currentPollInterval);
+            const logEl = document.getElementById('log-content');
+            const statusEl = document.getElementById('log-status');
+            let emptyCount = 0;
+
+            currentPollInterval = setInterval(async () => {
+                try {
+                    const resp = await fetch(`/api/commands/${cmdId}/log`);
+                    const data = await resp.json();
+                    const logText = data.log || '';
+                    if (logText) {
+                        logEl.textContent = logText;
+                        logEl.scrollTop = logEl.scrollHeight;
+                        emptyCount = 0;
+                    } else {
+                        emptyCount++;
+                    }
+                    if (!data.is_running && emptyCount > 2) {
+                        clearInterval(currentPollInterval);
+                        currentPollInterval = null;
+                        statusEl.textContent = 'completed';
+                        statusEl.style.color = 'var(--success)';
+                        showToast('Claude Code 실행 완료', 'success');
+                    }
+                } catch (e) {
+                    clearInterval(currentPollInterval);
+                    currentPollInterval = null;
+                }
+            }, 2000);
+        }
+
+        function showToast(msg, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.background = type === 'success' ? 'var(--success)' :
+                                     type === 'warning' ? 'var(--warning)' : 'var(--danger)';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Set context from tree navigation
+        function setContext(reviewer, concern) {
+            currentReviewer = reviewer;
+            currentConcern = concern;
+            updateContextHighlight();
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

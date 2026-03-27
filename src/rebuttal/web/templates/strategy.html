@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Strategy</h2>
+
+{% if not strategy %}
+<div class="card">
+    <p style="color: var(--text-muted);">No strategy created yet. Run <code>/strategy-draft</code> first.</p>
+</div>
+{% else %}
+
+{# ── Overall Strategy ── #}
+<div class="card">
+    <h3>Overall Strategy <span style="font-size:0.8em;color:var(--text-muted);">v{{ f(strategy, 'version', '?') }}</span></h3>
+
+    <div class="editable-field" data-field="overall_approach">
+        <p><strong>Overall Approach:</strong></p>
+        <div class="field-display" style="margin:6px 0;white-space:pre-wrap;">{{ f(strategy, 'overall_approach') }}</div>
+        <button class="btn btn-sm btn-accent edit-btn" onclick="startEdit(this)">Edit</button>
+        <div class="field-editor" style="display:none;">
+            <textarea class="edit-textarea">{{ f(strategy, 'overall_approach') }}</textarea>
+            <div style="margin-top:6px;">
+                <button class="btn btn-sm btn-success" onclick="saveField(this, 'overall_approach')">Save</button>
+                <button class="btn btn-sm" style="background:var(--border);" onclick="cancelEdit(this)">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    {% set tone = f(strategy, 'tone_guidance') %}
+    <div class="editable-field" data-field="tone_guidance" style="margin-top:12px;">
+        <p><strong>Tone Guidance:</strong></p>
+        <div class="field-display" style="margin:6px 0;white-space:pre-wrap;">{% if tone is mapping %}{% for k, v in tone.items() %}<strong>{{ k }}:</strong> {{ v }}
+{% endfor %}{% else %}{{ tone }}{% endif %}</div>
+        <button class="btn btn-sm btn-accent edit-btn" onclick="startEdit(this)">Edit</button>
+        <div class="field-editor" style="display:none;">
+            <textarea class="edit-textarea">{% if tone is mapping %}{% for k, v in tone.items() %}{{ k }}: {{ v }}
+{% endfor %}{% else %}{{ tone }}{% endif %}</textarea>
+            <div style="margin-top:6px;">
+                <button class="btn btn-sm btn-success" onclick="saveField(this, 'tone_guidance')">Save</button>
+                <button class="btn btn-sm" style="background:var(--border);" onclick="cancelEdit(this)">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    {% if f(strategy, 'common_opening') %}
+    <div class="editable-field" data-field="common_opening" style="margin-top:12px;">
+        <p><strong>Common Opening:</strong></p>
+        <div class="field-display" style="margin:6px 0;white-space:pre-wrap;">{{ f(strategy, 'common_opening') }}</div>
+        <button class="btn btn-sm btn-accent edit-btn" onclick="startEdit(this)">Edit</button>
+        <div class="field-editor" style="display:none;">
+            <textarea class="edit-textarea">{{ f(strategy, 'common_opening', '') }}</textarea>
+            <div style="margin-top:6px;">
+                <button class="btn btn-sm btn-success" onclick="saveField(this, 'common_opening')">Save</button>
+                <button class="btn btn-sm" style="background:var(--border);" onclick="cancelEdit(this)">Cancel</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{# ── Per-Reviewer Strategy ── #}
+{% if per_reviewer %}
+<h3 style="margin: 20px 0 10px;">Per-Reviewer Strategy</h3>
+
+{% for rid, concerns in per_reviewer.items() | sort %}
+<div class="card">
+    <h3 style="color:var(--primary);">{{ rid }} <span style="font-size:0.8em;color:var(--text-muted);">({{ concerns | length }} concerns)</span></h3>
+
+    {% for item in concerns %}
+    <div class="concern-strategy" style="margin:12px 0;padding:12px;background:var(--bg);border-radius:6px;border-left:3px solid {% if item.themes and item.themes[0].get('priority','') == 'critical' %}var(--danger){% else %}var(--accent){% endif %};">
+        {# Header: concern ID + theme info #}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:1em;">{{ item.cid }}
+                {% if item.original_text %}
+                <span class="text-toggle" onclick="toggleOriginal(this)"
+                      style="font-size:0.75em;font-weight:normal;color:var(--primary);cursor:pointer;margin-left:6px;">[show original]</span>
+                {% endif %}
+            </strong>
+            <div>
+                {% for t in item.themes %}
+                {% set tid = t.get('theme_id') or t.get('id', '?') %}
+                {% set priority = t.get('priority', '') %}
+                <span class="badge {% if priority == 'critical' %}badge-critical{% else %}badge-major{% endif %}" style="margin-left:4px;">
+                    {{ tid }}: {{ t.get('title', '')[:40] }}{% if t.get('title', '') | length > 40 %}...{% endif %}
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+
+        {# Original text (collapsible) #}
+        {% if item.original_text %}
+        <div class="collapsible-content" style="margin-bottom:8px;font-size:0.85em;background:var(--surface);padding:10px;border-radius:4px;border:1px solid var(--border);white-space:pre-wrap;line-height:1.5;">{{ item.original_text }}</div>
+        {% endif %}
+
+        {# Key points from linked themes #}
+        {% for t in item.themes %}
+        {% set points = t.get('key_points', []) %}
+        {% if points %}
+        <div style="margin-bottom:8px;">
+            <span style="font-size:0.8em;color:var(--text-muted);">Key Points ({{ t.get('theme_id') or t.get('id', '?') }}):</span>
+            <ul style="margin:4px 0 0 20px;font-size:0.9em;">
+                {% for point in points %}
+                <li style="margin-bottom:2px;">{{ point }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        {# Evidence type #}
+        {% if item.themes %}
+        <div style="font-size:0.8em;color:var(--text-muted);margin-bottom:8px;">
+            Evidence: {{ item.themes | map(attribute='evidence_type') | join(', ') }}
+        </div>
+        {% endif %}
+
+        {# Evaluation results for this concern #}
+        {% if item.eval_items %}
+        <div style="margin:8px 0;padding:8px;background:var(--surface);border-radius:4px;border:1px solid var(--border);">
+            <div class="collapsible-header" onclick="this.nextElementSibling.classList.toggle('open')" style="margin-bottom:0;">
+                Evaluation ({{ item.eval_items | length }} items)
+            </div>
+            <div class="collapsible-content" style="padding:8px 0 0 0;">
+                {% for ev in item.eval_items %}
+                <div style="margin-bottom:8px;font-size:0.85em;">
+                    {% if ev.type == 'kp_eval' %}
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong>{{ ev.key_point }}</strong>
+                        <span class="badge {% if ev.score >= 0.7 %}badge-improved{% elif ev.score >= 0.5 %}badge-evaluated{% else %}badge-critical{% endif %}" style="font-size:0.8em;">
+                            {{ '%.2f' | format(ev.score) }}
+                        </span>
+                    </div>
+                    {% if ev.analysis %}<p style="margin:4px 0;color:var(--text-muted);">{{ ev.analysis }}</p>{% endif %}
+                    {% if ev.risk %}<p style="margin:2px 0;"><span style="color:var(--danger);">Risk:</span> {{ ev.risk }}</p>{% endif %}
+                    {% if ev.recommendation %}<p style="margin:2px 0;"><span style="color:var(--success);">Rec:</span> {{ ev.recommendation }}</p>{% endif %}
+                    {% elif ev.type == 'suggestion' %}
+                    <div>
+                        <span class="badge {% if ev.priority == 'high' %}badge-critical{% else %}badge-major{% endif %}" style="font-size:0.75em;">{{ ev.priority }}</span>
+                        {{ ev.text }}
+                    </div>
+                    {% if ev.rationale %}<p style="margin:2px 0;color:var(--text-muted);">{{ ev.rationale }}</p>{% endif %}
+                    {% elif ev.type == 'gap' %}
+                    <div><span style="color:var(--warning);">Gap:</span> {{ ev.text }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# Per-concern note (editable) + command button #}
+        <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="editable-field" style="flex:1;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="font-size:0.85em;font-weight:bold;">Note:</span>
+                    <button class="btn btn-sm btn-accent edit-btn" style="font-size:0.7em;padding:2px 6px;" onclick="startEdit(this)">Edit</button>
+                </div>
+                <div class="field-display" style="font-size:0.9em;white-space:pre-wrap;margin-top:4px;{% if not item.note %}color:var(--text-muted);{% endif %}">{{ item.note or '(no note yet — click Edit to add)' }}</div>
+                <div class="field-editor" style="display:none;">
+                    <textarea class="edit-textarea short">{{ item.note }}</textarea>
+                    <div style="margin-top:4px;">
+                        <button class="btn btn-sm btn-success" onclick="saveConcernNote(this, '{{ item.concern_id }}')">Save</button>
+                        <button class="btn btn-sm" style="background:var(--border);" onclick="cancelEdit(this)">Cancel</button>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+                <button class="btn btn-sm btn-primary" onclick="sendConcernCmd('strategy-evaluate', '{{ item.concern_id }}')" title="이 concern에 대한 전략 평가">Evaluate</button>
+                <button class="btn btn-sm btn-accent" onclick="sendConcernCmd('strategy-improve', '{{ item.concern_id }}')" title="이 concern에 대한 전략 개선">Improve</button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+
+{# ── Strategy Evaluation (Overall Summary) ── #}
+{% if strategy_eval %}
+{% set scores = f(strategy_eval, 'overall_scores', {}) %}
+<div class="card" style="margin-top: 20px;">
+    <div class="collapsible-header" onclick="this.nextElementSibling.classList.toggle('open')">
+        Strategy Evaluation Summary
+        {% if scores %}
+        <span style="float:right;font-size:0.85em;color:var(--text-muted);">
+            Coverage: {{ scores.get('coverage_score', f(strategy_eval, 'coverage_score', '?')) }} |
+            Persuasiveness: {{ scores.get('persuasiveness_score', f(strategy_eval, 'persuasiveness_score', '?')) }} |
+            Feasibility: {{ scores.get('feasibility_score', f(strategy_eval, 'feasibility_score', '?')) }}
+        </span>
+        {% endif %}
+    </div>
+    <div class="collapsible-content">
+        <p style="margin-top: 10px;"><strong>Assessment:</strong> {{ f(strategy_eval, 'overall_assessment') }}</p>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function sendConcernCmd(command, concernId) {
+    const parts = concernId.split('-');
+    const rid = parts[0];
+    const cid = parts.slice(1).join('-');
+    const instructions = prompt(`/${command} ${rid} ${cid}\n\nAdditional instructions (optional):`, '');
+    if (instructions === null) return; // cancelled
+
+    const formData = new FormData();
+    formData.append('command', command);
+    formData.append('args', `${rid} ${cid}`);
+    formData.append('instructions', instructions);
+
+    try {
+        const resp = await fetch('/api/command', { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (data.status === 'sent') {
+            showToast(`/${command} ${rid} ${cid} sent to Claude Code`, 'success');
+        } else if (data.status === 'completed') {
+            showToast(`/${command} completed`, 'success');
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            showToast(data.detail || 'Error', 'error');
+        }
+    } catch (e) {
+        showToast('Failed to send command', 'error');
+    }
+}
+
+function toggleOriginal(span) {
+    const concernBlock = span.closest('.concern-strategy');
+    const content = concernBlock.querySelector('.collapsible-content');
+    if (content) {
+        content.classList.toggle('open');
+        span.textContent = content.classList.contains('open') ? '[hide original]' : '[show original]';
+    }
+}
+
+function startEdit(btn) {
+    const field = btn.closest('.editable-field');
+    field.querySelector('.field-display').style.display = 'none';
+    field.querySelectorAll('.edit-btn').forEach(b => b.style.display = 'none');
+    const editor = field.querySelector('.field-editor');
+    editor.style.display = 'block';
+    // Auto-resize textarea
+    const ta = editor.querySelector('.edit-textarea');
+    if (ta && ta.tagName === 'TEXTAREA') {
+        ta.style.height = 'auto';
+        ta.style.height = Math.max(ta.scrollHeight, 100) + 'px';
+    }
+}
+
+function cancelEdit(btn) {
+    const field = btn.closest('.editable-field');
+    field.querySelector('.field-display').style.display = '';
+    field.querySelectorAll('.edit-btn').forEach(b => b.style.display = '');
+    field.querySelector('.field-editor').style.display = 'none';
+}
+
+async function saveField(btn, fieldName) {
+    const field = btn.closest('.editable-field');
+    const value = field.querySelector('.edit-textarea').value;
+
+    const formData = new FormData();
+    formData.append('field', fieldName);
+    formData.append('value', value);
+
+    try {
+        const resp = await fetch('/api/edit/strategy', { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (data.status === 'saved') {
+            field.querySelector('.field-display').textContent = value;
+            cancelEdit(btn);
+            showToast('Strategy updated', 'success');
+        } else {
+            showToast('Save failed: ' + (data.detail || ''), 'error');
+        }
+    } catch (e) {
+        showToast('Save failed', 'error');
+    }
+}
+
+async function saveConcernNote(btn, concernId) {
+    const field = btn.closest('.editable-field');
+    const value = field.querySelector('.edit-textarea').value;
+
+    const formData = new FormData();
+    formData.append('field', 'per_concern_note');
+    formData.append('value', value);
+    formData.append('concern_id', concernId);
+
+    try {
+        const resp = await fetch('/api/edit/strategy', { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (data.status === 'saved') {
+            const display = field.querySelector('.field-display');
+            display.textContent = value || '(no note yet — click Edit to add)';
+            display.style.color = value ? '' : 'var(--text-muted)';
+            cancelEdit(btn);
+            showToast('Note saved', 'success');
+        } else {
+            showToast('Save failed', 'error');
+        }
+    } catch (e) {
+        showToast('Save failed', 'error');
+    }
+}
+
+// Auto-resize textareas on input
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('edit-textarea') && e.target.tagName === 'TEXTAREA') {
+        e.target.style.height = 'auto';
+        e.target.style.height = e.target.scrollHeight + 'px';
+    }
+});
+</script>
+{% endblock %}

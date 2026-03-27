@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Review Analysis</h2>
+
+{% if not concerns_by_reviewer %}
+<div class="card">
+    <p style="color: var(--text-muted);">No concerns extracted yet. Run <code>/review-analyze</code> first.</p>
+</div>
+{% else %}
+{% for rid, concerns in concerns_by_reviewer.items() %}
+<div class="card">
+    <h3>{{ rid }} ({{ concerns | length }} concerns)</h3>
+    <table>
+        <tr><th>ID</th><th>Type</th><th>Category</th><th>Severity</th><th>Status</th><th>Text <span style="font-weight:normal;font-size:0.8em;color:var(--text-muted);">(click to expand)</span></th></tr>
+        {% for c in concerns %}
+        <tr>
+            <td>{{ f(c, 'id') }}</td>
+            <td><span class="badge badge-{{ f(c, 'type') }}">{{ f(c, 'type') }}</span></td>
+            <td>{{ f(c, 'category') }}</td>
+            <td><span class="badge badge-{{ f(c, 'severity') }}">{{ f(c, 'severity') }}</span></td>
+            <td><span class="badge badge-{{ f(c, 'status') }}">{{ f(c, 'status') }}</span></td>
+            <td class="text-cell" style="max-width: 400px; cursor: pointer;"
+                onclick="toggleTextExpand(this)">
+                <div class="text-preview">{{ f(c, 'original_text')[:100] }}{{ "..." if f(c, 'original_text') | length > 100 }}</div>
+                <div class="text-full" style="display:none;">{{ f(c, 'original_text') }}</div>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleTextExpand(cell) {
+    const preview = cell.querySelector('.text-preview');
+    const full = cell.querySelector('.text-full');
+    if (full.style.display === 'none') {
+        preview.style.display = 'none';
+        full.style.display = 'block';
+        cell.style.maxWidth = 'none';
+        cell.style.whiteSpace = 'pre-wrap';
+    } else {
+        preview.style.display = 'block';
+        full.style.display = 'none';
+        cell.style.maxWidth = '400px';
+        cell.style.whiteSpace = 'normal';
+    }
+}
+</script>
+{% endblock %}

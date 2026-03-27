@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Responses</h2>
+
+{% if not concerns_by_reviewer %}
+<div class="card">
+    <p style="color: var(--text-muted);">No concerns yet. Run <code>/review-analyze</code> first.</p>
+</div>
+{% else %}
+<div class="split-pane">
+    <!-- Tree navigation -->
+    <div>
+        <ul class="tree">
+            {% for rid, concerns in concerns_by_reviewer.items() %}
+            <li>
+                <span class="reviewer-label">{{ rid }}</span>
+                <ul class="tree">
+                    {% for c in concerns %}
+                    {% set cid = f(c, 'id', '').split('-')[-1] %}
+                    <li>
+                        <a href="/responses?reviewer={{ rid }}&concern={{ cid }}"
+                           class="{{ 'active' if current_reviewer == rid and current_concern_id == cid }}"
+                           onclick="setContext('{{ rid }}', '{{ cid }}')">
+                            {{ cid }}
+                            <span class="badge badge-{{ f(c, 'status', 'not_started') }}" style="font-size: 0.65em;">{{ f(c, 'status', 'not_started') }}</span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- Response content -->
+    <div>
+        {% if current_concern %}
+        <div class="response-editor">
+            <div class="left">
+                <div class="card">
+                    <h3>{{ f(current_concern, 'id') }} ({{ f(current_concern, 'type') }})
+                        <span class="badge badge-{{ f(current_concern, 'severity', 'major') }}">{{ f(current_concern, 'severity', 'major') }}</span>
+                    </h3>
+                    <div class="md-preview">{{ f(current_concern, 'original_text') }}</div>
+                </div>
+
+                {% if current_eval %}
+                <div class="card">
+                    <h3>Evaluation</h3>
+                    <p>Tone: {{ f(current_eval, 'tone_score', 0) }}  |
+                       Persuasiveness: {{ f(current_eval, 'persuasiveness_score', 0) }} |
+                       Completeness: {{ f(current_eval, 'completeness_score', 0) }}</p>
+                    {% set suggestions = f(current_eval, 'improvement_suggestions', []) %}
+                    {% if suggestions %}
+                    <ul style="margin-top: 8px;">
+                        {% for s in suggestions %}<li>{{ s }}</li>{% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if current_debate %}
+                <div class="card">
+                    <div class="collapsible-header" onclick="this.nextElementSibling.classList.toggle('open')">
+                        Debate Record (click to expand)
+                    </div>
+                    <div class="collapsible-content">
+                        {% set rounds = f(current_debate, 'rounds', []) %}
+                        {% if rounds %}
+                        {% for round in rounds %}
+                        <p><strong>{{ f(round, 'role', '') }}:</strong> {{ f(round, 'text', '') }}</p>
+                        {% endfor %}
+                        {% endif %}
+                        {% set debate_suggestions = f(current_debate, 'improvement_suggestions', []) %}
+                        {% if debate_suggestions %}
+                        <p style="margin-top: 10px;"><strong>Suggestions:</strong></p>
+                        <ul>{% for s in debate_suggestions %}<li>{{ s }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="right">
+                <div class="card">
+                    <h3>Response
+                        <span id="word-count" style="font-size: 0.8em; color: var(--text-muted); margin-left: 10px;">
+                            {{ current_response.split() | length }} words
+                        </span>
+                    </h3>
+                    <textarea id="response-text" rows="20" oninput="updateWordCount()">{{ current_response }}</textarea>
+                    <div style="margin-top: 10px; display: flex; gap: 8px;">
+                        <button class="btn btn-success" onclick="saveResponse()">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <p style="color: var(--text-muted);">Select a concern from the tree to view/edit its response.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateWordCount() {
+    const text = document.getElementById('response-text').value;
+    const words = text.trim().split(/\s+/).filter(w => w).length;
+    document.getElementById('word-count').textContent = words + ' words';
+}
+
+async function saveResponse() {
+    const text = document.getElementById('response-text').value;
+    const formData = new FormData();
+    formData.append('reviewer', '{{ current_reviewer }}');
+    formData.append('concern', '{{ current_concern_id }}');
+    formData.append('text', text);
+
+    const resp = await fetch('/api/edit/response', { method: 'POST', body: formData });
+    const data = await resp.json();
+    showToast(`Saved (${data.words} words)`, 'success');
+}
+</script>
+{% endblock %}

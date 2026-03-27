@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Setup</h2>
+
+<div class="card">
+    <h3>Upload Paper PDF</h3>
+    <form id="paper-form" style="display: flex; gap: 10px; align-items: end;">
+        <input type="file" id="paper-file" accept=".pdf" style="flex: 1;">
+        <button type="submit" class="btn btn-primary">Upload</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Upload Rebuttal Document (.docx)</h3>
+    <p style="color: var(--text-muted); font-size: 0.85em; margin-bottom: 10px;">
+        Reviews + rebuttal drafts가 포함된 .docx 파일을 업로드하세요.
+        리뷰어별 섹션(Reviewer 1, Reviewer 2 등)과 weakness/question/response 구조를 자동 파싱합니다.
+    </p>
+    <form id="rebuttal-doc-form" style="display: flex; gap: 10px; align-items: end;">
+        <input type="file" id="rebuttal-doc-file" accept=".docx,.doc" style="flex: 1;">
+        <button type="submit" class="btn btn-primary">Upload & Parse</button>
+    </form>
+</div>
+
+<div class="card" style="border-color: var(--border); opacity: 0.7;">
+    <h3>OpenReview URL (optional)</h3>
+    <form id="review-form" style="display: flex; gap: 10px; align-items: end;">
+        <input type="text" id="review-url" placeholder="https://openreview.net/forum?id=..." style="flex: 1;">
+        <button type="submit" class="btn btn-accent">Fetch Reviews</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Reference Rebuttal</h3>
+    <p style="color: var(--text-muted); font-size: 0.85em; margin-bottom: 10px;">
+        잘 작성된 리뷰탈 예시를 등록하면 답변 패턴을 추출하여 참고합니다.
+    </p>
+    <form id="ref-form" style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+        <input type="file" id="ref-file" accept=".pdf,.txt,.md,.docx" style="flex: 1; min-width: 200px;">
+        <input type="text" id="ref-desc" placeholder="Description (e.g., ICLR 2025 accepted)" style="flex: 1; min-width: 200px;">
+        <button type="submit" class="btn btn-accent">Upload Reference</button>
+    </form>
+</div>
+
+{% if refs %}
+<div class="card">
+    <h3>Imported References</h3>
+    <table>
+        <tr><th>ID</th><th>Source</th><th>Description</th><th>Active</th></tr>
+        {% for ref in refs %}
+        <tr>
+            <td>{{ ref.id }}</td>
+            <td>{{ ref.source }}</td>
+            <td>{{ ref.description }}</td>
+            <td>{{ "Yes" if ref.is_active else "No" }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('paper-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('paper-file').files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('file', file);
+    const resp = await fetch('/api/upload/paper', { method: 'POST', body: formData });
+    const data = await resp.json();
+    showToast(`Paper uploaded: ${data.path}`, 'success');
+});
+
+document.getElementById('rebuttal-doc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('rebuttal-doc-file').files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('file', file);
+    const resp = await fetch('/api/upload/rebuttal-doc', { method: 'POST', body: formData });
+    const data = await resp.json();
+    if (data.status === 'parsed') {
+        showToast(`Rebuttal doc parsed: ${data.reviewers} reviewers, ${data.concerns} concerns, ${data.drafts} drafts`, 'success');
+        setTimeout(() => location.reload(), 1500);
+    } else {
+        showToast(`Upload failed: ${data.detail || 'unknown error'}`, 'error');
+    }
+});
+
+document.getElementById('ref-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('ref-file').files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('description', document.getElementById('ref-desc').value);
+    const resp = await fetch('/api/upload/reference', { method: 'POST', body: formData });
+    const data = await resp.json();
+    showToast(`Reference uploaded: ${data.path}`, 'success');
+});
+</script>
+{% endblock %}

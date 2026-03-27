@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Final Review</h2>
+
+{% if completeness %}
+<div class="card">
+    <h3>Completeness</h3>
+    <div class="progress-bar" style="margin-bottom: 10px;">
+        <div class="fill" style="width: {{ (completeness.completion_rate * 100) | int }}%"></div>
+    </div>
+    <p>{{ (completeness.completion_rate * 100) | int }}% complete
+        ({{ completeness.addressed_count }}/{{ completeness.total_concerns }})</p>
+
+    {% if completeness.not_started %}
+    <p style="margin-top: 10px; color: var(--warning);">
+        Not started: {{ completeness.not_started | join(', ') }}
+    </p>
+    {% endif %}
+
+    {% if completeness.stale_responses %}
+    <p style="margin-top: 10px; color: var(--warning);">
+        Stale responses (strategy updated):
+        {% for s in completeness.stale_responses %}
+        {{ s.concern_id }}{% if not loop.last %}, {% endif %}
+        {% endfor %}
+    </p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if wordcount %}
+<div class="card">
+    <h3>Word Counts</h3>
+    <table>
+        <tr><th>Reviewer</th><th>Point</th><th>Words</th></tr>
+        {% for rid, points in wordcount.items() %}
+        {% if not rid.startswith('_') %}
+        {% for cid, wc in points.items() %}
+        {% if not cid.startswith('_') %}
+        <tr><td>{{ rid }}</td><td>{{ cid }}</td><td>{{ wc.words }}</td></tr>
+        {% elif cid == '_total' %}
+        <tr style="font-weight: bold;"><td>{{ rid }}</td><td>Total</td><td>{{ wc }}</td></tr>
+        {% endif %}
+        {% endfor %}
+        {% endif %}
+        {% endfor %}
+        {% if wordcount._grand_total is defined %}
+        <tr style="font-weight: bold; border-top: 2px solid var(--primary);">
+            <td></td><td>Grand Total</td><td>{{ wordcount._grand_total }}</td>
+        </tr>
+        {% endif %}
+    </table>
+</div>
+{% endif %}
+
+<div class="card">
+    <h3>Final Rebuttal Preview
+        <button class="btn btn-sm btn-accent" onclick="copyRebuttal()" style="margin-left: 10px;">Copy to Clipboard</button>
+    </h3>
+    {% if final_rebuttal %}
+    <div class="md-preview" id="final-text">{{ final_rebuttal }}</div>
+    {% else %}
+    <p style="color: var(--text-muted);">No final rebuttal generated yet. Run <code>/response-format</code> first.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyRebuttal() {
+    const text = document.getElementById('final-text')?.textContent;
+    if (text) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied!', 'success'));
+    }
+}
+</script>
+{% endblock %}

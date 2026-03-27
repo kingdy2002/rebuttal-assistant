@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Dashboard</h2>
+
+<div class="card-grid">
+    <div class="card">
+        <h3>Paper</h3>
+        <p>{{ "Loaded" if status.paper_loaded else "Not loaded" }}</p>
+    </div>
+    <div class="card">
+        <h3>Reviews</h3>
+        <p>{{ "Loaded" if status.reviews_loaded else "Not loaded" }}</p>
+    </div>
+    <div class="card">
+        <h3>Concerns</h3>
+        <p>{{ status.total_concerns }} total</p>
+        {% if status.concerns_by_status %}
+        {% for s, count in status.concerns_by_status.items() %}
+        <span class="badge badge-{{ s }}">{{ s }}: {{ count }}</span>
+        {% endfor %}
+        {% endif %}
+    </div>
+    <div class="card">
+        <h3>Strategy</h3>
+        <p>Version {{ status.strategy_version }}</p>
+    </div>
+    <div class="card">
+        <h3>Responses</h3>
+        <p>{{ status.responses_written }} written</p>
+        {% if status.total_concerns > 0 %}
+        <div class="progress-bar" style="margin-top: 8px;">
+            <div class="fill" style="width: {{ (status.responses_written / status.total_concerns * 100) | int }}%"></div>
+        </div>
+        <p style="font-size: 0.8em; color: var(--text-muted); margin-top: 4px;">
+            {{ (status.responses_written / status.total_concerns * 100) | int }}% complete
+        </p>
+        {% endif %}
+    </div>
+    <div class="card">
+        <h3>References</h3>
+        <p>{{ status.active_references }}/{{ status.references_count }} active</p>
+    </div>
+</div>
+
+{% if status.concerns_by_reviewer %}
+<div class="card" style="margin-top: 20px;">
+    <h3>Concerns by Reviewer</h3>
+    <table>
+        <tr><th>Reviewer</th><th>Count</th></tr>
+        {% for rid, count in status.concerns_by_reviewer.items() %}
+        <tr><td>{{ rid }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+{% endblock %}

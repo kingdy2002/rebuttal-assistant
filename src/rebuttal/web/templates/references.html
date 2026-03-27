@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>References</h2>
+
+{% if not refs %}
+<div class="card">
+    <p style="color: var(--text-muted);">No references imported yet. Upload a reference rebuttal in Setup or use <code>/reference-import</code>.</p>
+</div>
+{% else %}
+{% for ref in refs %}
+<div class="card">
+    <h3>{{ ref.id }} — {{ ref.source }}
+        <span class="badge {{ 'badge-improved' if ref.is_active else 'badge-not_started' }}">
+            {{ "Active" if ref.is_active else "Inactive" }}
+        </span>
+    </h3>
+    <p style="color: var(--text-muted);">{{ ref.description }}</p>
+
+    {% if ref.patterns %}
+    <div style="margin-top: 12px;">
+        {% if ref.patterns.structure_patterns %}
+        <p><strong>Structure:</strong></p>
+        <ul>{% for p in ref.patterns.structure_patterns %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        {% if ref.patterns.tone_patterns %}
+        <p style="margin-top: 8px;"><strong>Tone:</strong></p>
+        <ul>{% for p in ref.patterns.tone_patterns %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        {% if ref.patterns.argument_patterns %}
+        <p style="margin-top: 8px;"><strong>Argument:</strong></p>
+        <ul>{% for p in ref.patterns.argument_patterns %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        {% if ref.patterns.format_patterns %}
+        <p style="margin-top: 8px;"><strong>Format:</strong></p>
+        <ul>{% for p in ref.patterns.format_patterns %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% endif %}
+    </div>
+    {% else %}
+    <p style="margin-top: 8px; color: var(--warning);">Patterns not yet extracted. Run <code>/reference-import</code> to extract.</p>
+    {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if patterns and patterns.merged_guidelines %}
+<div class="card" style="margin-top: 20px;">
+    <h3>Merged Guidelines</h3>
+    <div class="md-preview">{{ patterns.merged_guidelines }}</div>
+</div>
+{% endif %}
+{% endblock %}
